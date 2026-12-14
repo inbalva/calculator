@@ -27,6 +27,21 @@ npm run dev      # start the dev server, then open http://localhost:5173
 | `npm run lint`          | Lint with ESLint                               |
 | `npm run format`        | Format all files with Prettier                 |
 
+## AI-Assisted Development
+
+This project was built with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant, used as a development assistant. I directed the work: I set the requirements and the coding standards, evaluated each suggestion, made the design and behaviour decisions, and reviewed the generated code before it was committed.
+
+Claude helped with:
+
+- **Project scaffolding and initial setup.** It drafted the plan and created the Vite, React and TypeScript project, its lint, format and test configuration, the Git setup and the first version of this README.
+- **Discussing architecture and implementation approaches.** For example, whether a backend was needed, how to add operations without changing existing code, and how to model the expression so it can be edited before `=`.
+- **Generating and refining code.** It wrote the code for the features I specified, such as operator precedence, the two-line display modelled on macOS Calculator, negative numbers and text that shrinks to fit, and revised it after my feedback.
+- **Reviewing code and suggesting improvements.** I asked for separate reviews of the code against my requirements, such as separation of concerns, no duplication and type safety, and of the app from an end user's point of view. I decided which findings to fix and which to leave as they are.
+- **Debugging and fixing issues.** For example, `Enter` repeating the last operator after a mouse click, and a one-pixel overflow in the text fitting, both found by checking the app in a browser.
+- **Testing and finding edge cases.** It wrote the unit and component tests and checked behaviour in a browser, which turned up cases such as very large results, a repeated minus sign and the digit limit.
+
+The process was iterative: I gave instructions, reviewed the results, pointed out gaps or behaviour that should change, and asked for refinements until the implementation met the requirements.
+
 ## Using the calculator
 
 | Action           | Mouse | Keyboard                |
