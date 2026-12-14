@@ -3,6 +3,7 @@ export {
   calculatorReducer,
   initialState,
   selectDisplayLines,
+  selectIsAtDigitLimit,
   type CalculatorState,
   type DisplayLines,
 } from './calculatorReducer';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { operations, Precedence, type Operation } from '../operations';
 import { power } from '../test/fixtures';
 import { linesAfter, pressKeys } from '../test/pressKeys';
-import { calculatorReducer, initialState } from './calculatorReducer';
+import { calculatorReducer, initialState, selectIsAtDigitLimit } from './calculatorReducer';
 
 /** The main display line after pressing `keys`. */
 function mainAfter(keys: string): string {
@@ -25,6 +25,15 @@ describe('calculatorReducer', () => {
       expect(linesAfter('12+3*4').top).toBe('');
     });
 
+    it('groups thousands with commas, in typed numbers and results', () => {
+      expect(mainAfter('1234567.5')).toBe('1,234,567.5');
+      expect(linesAfter('1234*1000=')).toEqual({ top: '1,234 × 1,000 =', main: '1,234,000' });
+    });
+
+    it('shows a result with more than 15 whole-number digits in exponent form', () => {
+      expect(mainAfter('123456789*987654321=')).toBe('1.21932631112635e+17');
+    });
+
     it('shows numbers as typed', () => {
       expect(mainAfter('1.50+3.')).toBe('1.50 + 3.');
     });
@@ -38,7 +47,7 @@ describe('calculatorReducer', () => {
     });
 
     it('accepts up to 15 digits per number, not counting the decimal point', () => {
-      expect(mainAfter('1234567890123456789')).toBe('123456789012345');
+      expect(mainAfter('1234567890123456789')).toBe('123,456,789,012,345');
       expect(mainAfter('1.234567890123456789')).toBe('1.23456789012345');
     });
 
@@ -79,9 +88,14 @@ describe('calculatorReducer', () => {
       expect(mainAfter('2*-05')).toBe('2 × -5');
     });
 
-    it('replaces the operator when another operator follows the sign', () => {
+    it('removes the sign and replaces the operator when another operator follows the sign', () => {
       expect(mainAfter('2*-+')).toBe('2 +');
-      expect(mainAfter('2*--')).toBe('2 −');
+      expect(mainAfter('6/-*')).toBe('6 ×');
+    });
+
+    it('keeps a single sign when minus is pressed again', () => {
+      expect(mainAfter('2*--')).toBe('2 × -');
+      expect(mainAfter('2*---3=')).toBe('-6');
     });
 
     it('ignores "=" when only the sign has been typed', () => {
@@ -128,8 +142,15 @@ describe('calculatorReducer', () => {
         expect(pressKeys('-<')).toEqual(initialState);
       });
 
-      it('applies another operator to 0 when it follows the sign', () => {
-        expect(mainAfter('-+')).toBe('0 +');
+      it('keeps a single sign when minus is pressed again', () => {
+        expect(mainAfter('--')).toBe('-');
+        expect(mainAfter('--5')).toBe('-5');
+      });
+
+      it('goes back to 0 when another operator follows the sign', () => {
+        expect(pressKeys('-+')).toEqual(initialState);
+        expect(mainAfter('-*')).toBe('0');
+        expect(mainAfter('-*5')).toBe('5');
       });
     });
 
@@ -176,7 +197,7 @@ describe('calculatorReducer', () => {
     });
 
     it('keeps all 15 typed digits in the calculation', () => {
-      expect(mainAfter('123456789012345+1=')).toBe('123456789012346');
+      expect(mainAfter('123456789012345+1=')).toBe('123,456,789,012,346');
     });
 
     it.each(['', '5', '5+'])('ignores "=" on the incomplete expression "%s"', (keys) => {
@@ -264,11 +285,24 @@ describe('calculatorReducer', () => {
 
   describe('extensibility', () => {
     it('works with an operation it has never seen', () => {
-      expect(linesAfter('2^10=', { operations: [power] }).main).toBe('1024');
+      expect(linesAfter('2^10=', { operations: [power] }).main).toBe('1,024');
     });
 
     it('respects the precedence of a new operation', () => {
       expect(linesAfter('2+3^2*2=', { operations: [...operations, power] }).main).toBe('20');
     });
+  });
+});
+
+describe('selectIsAtDigitLimit', () => {
+  it.each([
+    ['', false],
+    ['12345678901234', false],
+    ['123456789012345', true],
+    ['1.23456789012345', true],
+    ['123456789012345+', false],
+    ['123456789012345+1=', false],
+  ])('after "%s" is %s', (keys, expected) => {
+    expect(selectIsAtDigitLimit(pressKeys(keys))).toBe(expected);
   });
 });

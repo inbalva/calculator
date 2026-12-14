@@ -29,17 +29,17 @@ npm run dev      # start the dev server, then open http://localhost:5173
 
 ## Using the calculator
 
-| Action           | Mouse | Keyboard        |
-| ---------------- | ----- | --------------- |
-| Enter a digit    | 0–9   | `0`–`9`         |
-| Decimal point    | `.`   | `.` or `,`      |
-| Add              | `+`   | `+`             |
-| Subtract         | `−`   | `-`             |
-| Multiply         | `×`   | `*`, `x` or `X` |
-| Divide           | `÷`   | `/`             |
-| Calculate        | `=`   | `Enter` or `=`  |
-| Delete           | `⌫`   | `Backspace`     |
-| Clear everything | `C`   | `Escape`        |
+| Action           | Mouse | Keyboard                |
+| ---------------- | ----- | ----------------------- |
+| Enter a digit    | 0–9   | `0`–`9`                 |
+| Decimal point    | `.`   | `.` or `,`              |
+| Add              | `+`   | `+`                     |
+| Subtract         | `−`   | `-`                     |
+| Multiply         | `×`   | `*`, `x` or `X`         |
+| Divide           | `÷`   | `/`                     |
+| Calculate        | `=`   | `Enter` or `=`          |
+| Delete           | `⌫`   | `Backspace` or `Delete` |
+| Clear everything | `C`   | `Escape` or `C`         |
 
 ### Behaviour
 
@@ -51,14 +51,16 @@ The display works like the macOS Calculator app.
 - **Standard operator precedence.** Multiplication and division come before addition and subtraction, and operations of equal precedence run left to right: `2 + 3 × 4 =` gives `14`, and `10 − 4 − 3 =` gives `3`.
 - **You can edit the whole expression before `=`.** `⌫` deletes the last digit, then a number's negative sign; once a number is gone, it deletes the operator before it, and so on back to the start. `2 + 34 ⌫ ⌫ × 5 =` calculates `2 × 5`.
 - **Negative numbers.** A minus pressed at the start of an expression, or right after `×` or `÷`, is the sign of the next number, not subtraction: `− 5 × − 3` shows `-5 × -3` and gives `15`. After a result, a minus still continues from the result (`5 −`). Negative numbers are shown with a hyphen, so they are easy to tell apart from the `−` operator.
-- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`, and `5 + −` becomes `5 −` (a sign after `+` or `−` wouldn't change the result). After a negative sign, another operator replaces the operator before the sign: `2 × − +` becomes `2 +`. Any other operator pressed first applies to `0`.
+- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`, and `5 + −` becomes `5 −` (a sign after `+` or `−` wouldn't change the result). After a negative sign, another minus changes nothing (`2 × − −` stays `2 × -`), and any other operator removes the sign and replaces the operator before it (`2 × − +` becomes `2 +`). At the start of an expression, any other operator after the sign goes back to `0`. Any other operator pressed first applies to `0`.
 - **After a result**, an operator continues from the result (`14 +`), and a digit or the decimal point starts a new expression. A result you continue from is deleted as a whole, and a digit typed right after it replaces it.
 - **`=` on an incomplete expression** (`5 +`, `2 × -`, or just `5`) and a repeated `=` do nothing.
-- **Numbers have up to 15 significant digits**, the most a JavaScript number always holds exactly. You can type up to 15 digits per number, and results are shown rounded to 15 digits, which hides floating-point noise: `0.1 + 0.2` shows `0.3`.
+- **Numbers have up to 15 significant digits**, the most a JavaScript number always holds exactly. You can type up to 15 digits per number; a digit beyond that is ignored and the display briefly flashes. Results are shown rounded to 15 digits, which hides floating-point noise: `0.1 + 0.2` shows `0.3`. A result with more than 15 whole-number digits is shown in exponent form, e.g. `123456789 × 987654321` gives `1.21932631112635e+17`, so no digits are made up.
+- **Thousands are grouped with commas**, in typed numbers and results: `1,234,567.5`.
 - **Results keep full precision** when you keep calculating with them: `1 ÷ 3 = × 3 =` gives `1`.
 - **Errors** (division by zero anywhere in the expression, or a result too large to represent) show the expression on the top line and the error message, e.g. `Cannot divide by zero`, below it. A digit, the decimal point or `C` starts over; other keys are ignored.
 - **Long text shrinks to fit.** Both lines stay on one line; the font gets smaller as the text gets longer, and grows back for shorter text. If a very long expression still doesn't fit at the smallest size, its end (the newest input) stays visible.
-- **The keyboard works while the calculator has focus.** It's focused when the page loads, and clicking its buttons with the mouse keeps the focus on it. Keys typed elsewhere on the page are not affected. `Enter` means `=`, except on a button you moved to with `Tab`, where it presses that button.
+- **The keyboard works while the calculator has focus.** It's focused when the page loads, and clicking its buttons, or the empty page around it, keeps the focus on it. Keys typed elsewhere on the page are not affected. `Enter` means `=`, except on a button you moved to with `Tab`, where it presses that button.
+- **If something goes wrong**, the page shows a message with a **Start over** button instead of going blank.
 - **Accessibility.** Both display lines are announced to screen readers, all buttons have names (e.g. "divide"), and every button's colours meet the WCAG AA contrast ratio.
 
 ## Project structure
@@ -84,10 +86,11 @@ src/
 ├── components/            # How the calculator looks
 │   ├── Calculator/        # Wires state, keyboard and UI together
 │   ├── Display/           # Fixed-height, two-line display
+│   ├── ErrorBoundary/     # Message instead of a blank page if rendering fails
 │   ├── Keypad/            # Button layout
 │   └── Button/            # A single styled button
 ├── test/                  # Test setup, helpers and fixtures
-├── App.tsx                # The page: one calculator
+├── App.tsx                # The page: one calculator, kept in focus, inside an error boundary
 └── main.tsx               # Entry point: mounts App
 ```
 
@@ -146,17 +149,18 @@ The new button appears in the operator column, its key works, and it takes part 
 
 Tests use [Vitest](https://vitest.dev/) and [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/), and sit next to the code they test:
 
-| File                                        | Covers                                                                       |
-| ------------------------------------------- | ---------------------------------------------------------------------------- |
-| `operations/operations.test.ts`             | Each operation, division by zero, precedence, registry                       |
-| `calculator/calculatorReducer.test.ts`      | Entering and editing, display lines, `=`, continuing, errors, precision      |
-| `calculator/evaluateExpression.test.ts`     | Precedence, left-to-right order, a new precedence level, errors              |
-| `calculator/keyMap.test.ts`                 | Keyboard mapping                                                             |
-| `hooks/useFitText.test.tsx`                 | Shrinking text to fit, minimum size, keeping the end visible, refitting      |
-| `calculator/formatNumber.test.ts`           | Rounding and display formatting                                              |
-| `components/Calculator/Calculator.test.tsx` | Display lines, editing, keyboard focus and Enter, errors, a custom operation |
-| `components/Display/Display.test.tsx`       | Both lines rendered, including an empty top line                             |
-| `App.test.tsx`                              | The app renders                                                              |
+| File                                              | Covers                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `operations/operations.test.ts`                   | Each operation, division by zero, precedence, registry                       |
+| `calculator/calculatorReducer.test.ts`            | Entering and editing, display lines, `=`, continuing, errors, precision      |
+| `calculator/evaluateExpression.test.ts`           | Precedence, left-to-right order, a new precedence level, errors              |
+| `calculator/keyMap.test.ts`                       | Keyboard mapping                                                             |
+| `hooks/useFitText.test.tsx`                       | Shrinking text to fit, minimum size, keeping the end visible, refitting      |
+| `calculator/formatNumber.test.ts`                 | Rounding, exponent form, thousands separators                                |
+| `components/Calculator/Calculator.test.tsx`       | Display lines, editing, keyboard focus and Enter, errors, a custom operation |
+| `components/Display/Display.test.tsx`             | Both lines rendered, including an empty top line                             |
+| `components/ErrorBoundary/ErrorBoundary.test.tsx` | Message and Start over after a rendering failure                             |
+| `App.test.tsx`                                    | The app renders with focus, and keeps it after a click on the page           |
 
 Reducer tests use the `pressKeys` and `linesAfter` helpers from `src/test/pressKeys.ts`, so a test reads like typing on the calculator (`<` stands for Backspace):
 

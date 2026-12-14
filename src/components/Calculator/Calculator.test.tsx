@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DIGITS } from '../../calculator';
 import { operations as defaultOperations, Precedence, type Operation } from '../../operations';
 import { Calculator } from './Calculator';
@@ -63,6 +63,19 @@ describe('Calculator', () => {
     expect(mainLine()).toHaveTextContent('2 × -3');
     await click('equals');
     expect(mainLine()).toHaveTextContent('-6');
+  });
+
+  it('flashes the display when a digit is ignored at the 15-digit limit', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    const { user, mainLine } = setup();
+    await user.keyboard('123456789012345');
+    expect(animate).not.toHaveBeenCalled();
+    await user.keyboard('6');
+    expect(mainLine()).toHaveTextContent('123,456,789,012,345');
+    expect(animate).toHaveBeenCalledTimes(1);
+    await user.keyboard('7');
+    expect(animate).toHaveBeenCalledTimes(2);
+    animate.mockRestore();
   });
 
   it('handles decimal point, delete and clear buttons', async () => {

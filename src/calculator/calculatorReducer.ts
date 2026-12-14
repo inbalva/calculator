@@ -9,6 +9,7 @@ import {
   emptyExpression,
   expressionFromResult,
   formatExpression,
+  isAtDigitLimit,
   type Expression,
 } from './expression';
 import { formatNumber } from './formatNumber';
@@ -100,4 +101,9 @@ export function selectDisplayLines(state: CalculatorState): DisplayLines {
         main: state.kind === 'result' ? formatNumber(state.value) : state.message,
       };
   }
+}
+
+/** True when a digit typed now would be ignored, because the number being typed is at the digit limit. */
+export function selectIsAtDigitLimit(state: CalculatorState): boolean {
+  return state.kind === 'editing' && isAtDigitLimit(state.expression);
 }

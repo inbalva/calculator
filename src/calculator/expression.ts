@@ -1,7 +1,7 @@
 import type { Operation } from '../operations';
 import type { Digit } from './digits';
 import { evaluateExpression } from './evaluateExpression';
-import { formatNumber, MAX_SIGNIFICANT_DIGITS } from './formatNumber';
+import { formatNumber, groupThousands, MAX_SIGNIFICANT_DIGITS } from './formatNumber';
 
 /** A number in an expression. */
 export type Operand =
@@ -50,13 +50,18 @@ function isSignOnly(operand: Operand | null): boolean {
   return operand?.kind === 'typed' && operand.digits === '';
 }
 
+/** True when the number being typed already has the most digits allowed, so another digit is ignored. */
+export function isAtDigitLimit({ last }: Expression): boolean {
+  return last?.kind === 'typed' && last.digits.replace('.', '').length >= MAX_SIGNIFICANT_DIGITS;
+}
+
 /** Adds a digit to the last number, or starts a new one. A digit after a result replaces it. */
 export function appendDigit(expression: Expression, digit: Digit): Expression {
   const { last } = expression;
   if (last?.kind !== 'typed' || last.digits === '' || last.digits === '0') {
     return { ...expression, last: typed(digit, isNegative(last)) };
   }
-  if (last.digits.replace('.', '').length >= MAX_SIGNIFICANT_DIGITS) {
+  if (isAtDigitLimit(expression)) {
     return expression;
   }
   return { ...expression, last: typed(last.digits + digit, last.negative) };
@@ -80,20 +85,35 @@ export function appendDecimal(expression: Expression): Expression {
  *   start, or right after an operator that binds tighter (e.g. "−" after "×").
  * - Otherwise, right after another operator, it replaces that operator.
  * - Any other operator at the start applies to 0.
+ * - After a lone negative sign: another minus changes nothing; any other operator removes the
+ *   sign and, if there is an operator before it, replaces that operator.
  */
 export function appendOperation(expression: Expression, operation: Operation): Expression {
   const { terms, last } = expression;
-  if (last !== null && !isSignOnly(last)) {
+  if (isSignOnly(last)) {
+    if (operation.actsAsNegativeSign === true) {
+      return expression;
+    }
+    return terms.length === 0 ? emptyExpression : replaceLastOperation(terms, operation);
+  }
+  if (last !== null) {
     return { terms: [...terms, { operand: last, operation }], last: null };
   }
-  const lastTerm = terms.at(-1);
-  if (last === null && startsNegativeNumber(lastTerm?.operation, operation)) {
+  if (startsNegativeNumber(terms.at(-1)?.operation, operation)) {
     return { ...expression, last: typed('', true) };
   }
-  if (lastTerm === undefined) {
+  if (terms.length === 0) {
     return { terms: [{ operand: typed('0'), operation }], last: null };
   }
-  // Replaces the last operator, dropping a negative sign typed after it.
+  return replaceLastOperation(terms, operation);
+}
+
+/** Replaces the operator at the end of `terms`; the expression then ends with that operator. */
+function replaceLastOperation(terms: readonly Term[], operation: Operation): Expression {
+  const lastTerm = terms.at(-1);
+  if (lastTerm === undefined) {
+    return emptyExpression;
+  }
   return { terms: [...terms.slice(0, -1), { ...lastTerm, operation }], last: null };
 }
 
@@ -123,14 +143,17 @@ export function deleteLast(expression: Expression): Expression {
 }
 
 function operandValue(operand: Operand): number {
-  return operand.kind === 'typed' ? Number(formatOperand(operand)) : operand.value;
+  if (operand.kind === 'result') {
+    return operand.value;
+  }
+  return Number(`${operand.negative ? '-' : ''}${operand.digits}`);
 }
 
 function formatOperand(operand: Operand): string {
   if (operand.kind === 'result') {
     return formatNumber(operand.value);
   }
-  return `${operand.negative ? '-' : ''}${operand.digits}`;
+  return `${operand.negative ? '-' : ''}${groupThousands(operand.digits)}`;
 }
 
 /**

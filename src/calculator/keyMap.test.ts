@@ -22,7 +22,10 @@ describe('keyToAction', () => {
     ['=', 'evaluate'],
     ['Enter', 'evaluate'],
     ['Escape', 'clear'],
+    ['c', 'clear'],
+    ['C', 'clear'],
     ['Backspace', 'deleteLast'],
+    ['Delete', 'deleteLast'],
   ])('maps "%s" to %s', (key, type) => {
     expect(keyToAction(key, operations)).toEqual({ type });
   });

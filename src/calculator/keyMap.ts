@@ -9,7 +9,10 @@ export const CONTROL_KEYS: Readonly<Record<string, CalculatorAction>> = {
   '=': { type: 'evaluate' },
   Enter: { type: 'evaluate' },
   Escape: { type: 'clear' },
+  c: { type: 'clear' },
+  C: { type: 'clear' },
   Backspace: { type: 'deleteLast' },
+  Delete: { type: 'deleteLast' },
 };
 
 /** Maps a `KeyboardEvent.key` value to a calculator action, or null if the key is not used. */
