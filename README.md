@@ -39,7 +39,7 @@ npm run dev      # start the dev server, then open http://localhost:5173
 | Divide           | `÷`   | `/`                     |
 | Calculate        | `=`   | `Enter` or `=`          |
 | Delete           | `⌫`   | `Backspace` or `Delete` |
-| Clear everything | `C`   | `Escape` or `C`         |
+| Clear everything | `C`   | `Escape` or `c`         |
 
 ### Behaviour
 
@@ -51,13 +51,15 @@ The display works like the macOS Calculator app.
 - **Standard operator precedence.** Multiplication and division come before addition and subtraction, and operations of equal precedence run left to right: `2 + 3 × 4 =` gives `14`, and `10 − 4 − 3 =` gives `3`.
 - **You can edit the whole expression before `=`.** `⌫` deletes the last digit, then a number's negative sign; once a number is gone, it deletes the operator before it, and so on back to the start. `2 + 34 ⌫ ⌫ × 5 =` calculates `2 × 5`.
 - **Negative numbers.** A minus pressed at the start of an expression, or right after `×` or `÷`, is the sign of the next number, not subtraction: `− 5 × − 3` shows `-5 × -3` and gives `15`. After a result, a minus still continues from the result (`5 −`). Negative numbers are shown with a hyphen, so they are easy to tell apart from the `−` operator.
-- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`, and `5 + −` becomes `5 −` (a sign after `+` or `−` wouldn't change the result). After a negative sign, another minus changes nothing (`2 × − −` stays `2 × -`), and any other operator removes the sign and replaces the operator before it (`2 × − +` becomes `2 +`). At the start of an expression, any other operator after the sign goes back to `0`. Any other operator pressed first applies to `0`.
-- **After a result**, an operator continues from the result (`14 +`), and a digit or the decimal point starts a new expression. A result you continue from is deleted as a whole, and a digit typed right after it replaces it.
+- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`, and `5 + −` becomes `5 −` (a sign after `+` or `−` wouldn't change the result).
+- **Pressing an operator right after a negative sign:** another minus changes nothing (`− −` stays `-`, and `2 × − −` stays `2 × -`). Any other operator removes the sign: after `×` or `÷` it also replaces that operator (`2 × − +` becomes `2 +`), and at the start of an expression the display goes back to `0`.
+- **An operator other than minus pressed first** applies to `0`: `+ 5` becomes `0 + 5`.
+- **After a result**, an operator, including minus, continues from the result (`14 +`), and a digit or the decimal point starts a new expression. A result you continue from is deleted as a whole, and a digit typed right after it replaces it.
 - **`=` on an incomplete expression** (`5 +`, `2 × -`, or just `5`) and a repeated `=` do nothing.
 - **Numbers have up to 15 significant digits**, the most a JavaScript number always holds exactly. You can type up to 15 digits per number; a digit beyond that is ignored and the display briefly flashes. Results are shown rounded to 15 digits, which hides floating-point noise: `0.1 + 0.2` shows `0.3`. A result with more than 15 whole-number digits is shown in exponent form, e.g. `123456789 × 987654321` gives `1.21932631112635e+17`, so no digits are made up.
 - **Thousands are grouped with commas**, in typed numbers and results: `1,234,567.5`.
 - **Results keep full precision** when you keep calculating with them: `1 ÷ 3 = × 3 =` gives `1`.
-- **Errors** (division by zero anywhere in the expression, or a result too large to represent) show the expression on the top line and the error message, e.g. `Cannot divide by zero`, below it. A digit, the decimal point or `C` starts over; other keys are ignored.
+- **Errors** (division by zero anywhere in the expression, or a result too large to represent) show the expression on the top line and the error message, e.g. `Cannot divide by zero`, below it. A digit, the decimal point or clear starts over; other keys are ignored.
 - **Long text shrinks to fit.** Both lines stay on one line; the font gets smaller as the text gets longer, and grows back for shorter text. If a very long expression still doesn't fit at the smallest size, its end (the newest input) stays visible.
 - **The keyboard works while the calculator has focus.** It's focused when the page loads, and clicking its buttons, or the empty page around it, keeps the focus on it. Keys typed elsewhere on the page are not affected. `Enter` means `=`, except on a button you moved to with `Tab`, where it presses that button.
 - **If something goes wrong**, the page shows a message with a **Start over** button instead of going blank.
@@ -66,6 +68,8 @@ The display works like the macOS Calculator app.
 ## Project structure
 
 ```
+index.html                 # The page shell, with the favicon link
+public/favicon.svg         # Calculator icon for the browser tab
 src/
 ├── operations/            # What the calculator can compute
 │   ├── types.ts           # Operation interface, Precedence levels, CalculationError
@@ -78,13 +82,13 @@ src/
 │   ├── actions.ts         # The actions the calculator understands
 │   ├── keyMap.ts          # Keyboard key → action
 │   ├── digits.ts          # Digit type and type guard
-│   ├── formatNumber.ts    # Number → display text
+│   ├── formatNumber.ts    # Number → display text: rounding, exponent form, thousands separators
 │   └── index.ts           # The module's public exports
 ├── hooks/
 │   ├── useKeyboardInput.ts   # Key press handler for the calculator
 │   └── useFitText.ts         # Shrinks text to fit on one line
 ├── components/            # How the calculator looks
-│   ├── Calculator/        # Wires state, keyboard and UI together
+│   ├── Calculator/        # Wires state, keyboard and UI together; flashes at the digit limit
 │   ├── Display/           # Fixed-height, two-line display
 │   ├── ErrorBoundary/     # Message instead of a blank page if rendering fails
 │   ├── Keypad/            # Button layout
@@ -98,15 +102,15 @@ src/
 
 The code is in three layers, each depending only on the layers below it:
 
-1. **Operations** are plain objects implementing the `Operation` interface. Each one knows its symbol, its accessible label, its keyboard keys, its precedence and how to compute its result.
+1. **Operations** are plain objects implementing the `Operation` interface. Each one knows its symbol, its accessible label, its keyboard keys, its precedence and how to compute its result. An optional `actsAsNegativeSign` flag, set only on `subtract`, lets its key also start a negative number.
 2. **Calculator logic** has no React, so it can all be tested without rendering anything.
    - `expression.ts` models the expression being entered: a list of terms (a number plus the operator after it) and the last number, if any. The type guarantees that numbers and operators alternate. Typed numbers are kept as text plus a negative sign flag, so they show as typed and can be edited digit by digit. A previous result is kept as a full-precision number. Small pure functions add digits, decimal points and operators, delete the last input, format the expression and calculate it.
    - `calculatorReducer.ts` is a reducer, `(state, action) → state`, with three states: `editing` an expression, showing a `result`, or showing an `error`. Using one tagged state makes impossible combinations, such as an error with a result, impossible to represent. `selectDisplayLines` turns the state into the two display lines.
    - `evaluateExpression.ts` computes the result with the shunting-yard algorithm, using each operation's `precedence`.
 
-   None of these know any specific operation: they only read `precedence` and call `operation.apply(left, right)`.
+   None of these know any specific operation: they only read `precedence` and `actsAsNegativeSign`, and call `operation.apply(left, right)`.
 
-3. **Components** render the state and send actions. The keypad builds its operator buttons from the list of operations it receives. `<Calculator>` takes an optional `operations` prop (it defaults to the registry), so it can be reused with a different set of operations, and an `autoFocus` prop. It listens for keys only on its own element, so several calculators, or other inputs, can share a page.
+3. **Components** render the state and send actions. The keypad builds its operator buttons from the list of operations it receives. `<Calculator>` takes an optional `operations` prop (it defaults to the registry), so it can be reused with a different set of operations, and an `autoFocus` prop. It listens for keys only on its own element, so several calculators, or other inputs, can share a page. It also counts digits ignored at the 15-digit limit, and `Display` flashes its main line each time the count goes up. `App` places one calculator on the page inside an `ErrorBoundary`, and stops clicks on the empty page from taking focus away from it.
 
 Errors are handled in one place: an operation throws a `CalculationError` for invalid input, and the reducer turns it into the error state, which shows the message. Non-finite results (`Infinity`, `NaN`) are turned into an error for every operation, so individual operations don't need to check for them.
 
@@ -131,9 +135,9 @@ No existing logic or UI code changes. Operations are binary (they take two numbe
 
    If some inputs are invalid, throw `new CalculationError('…')` from `apply`.
 
-   A minus after the new operator works as a negative sign automatically if the new operator binds tighter than subtraction. That is driven by the optional `actsAsNegativeSign` flag, which only `subtract` sets.
-
    `precedence` decides the order of evaluation. Reuse a level from `Precedence`, or use a higher number for an operation that should bind tighter, such as `Precedence.multiplicative + 1`. Operations of equal precedence always run left to right.
+
+   If the new operation binds tighter than subtraction, as modulo does, a minus typed after it starts a negative number automatically (`7 mod -2`). Leave out `actsAsNegativeSign`: only `subtract` sets it.
 
 2. Add it to the list in `src/operations/index.ts`:
 
@@ -149,18 +153,18 @@ The new button appears in the operator column, its key works, and it takes part 
 
 Tests use [Vitest](https://vitest.dev/) and [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/), and sit next to the code they test:
 
-| File                                              | Covers                                                                       |
-| ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `operations/operations.test.ts`                   | Each operation, division by zero, precedence, registry                       |
-| `calculator/calculatorReducer.test.ts`            | Entering and editing, display lines, `=`, continuing, errors, precision      |
-| `calculator/evaluateExpression.test.ts`           | Precedence, left-to-right order, a new precedence level, errors              |
-| `calculator/keyMap.test.ts`                       | Keyboard mapping                                                             |
-| `hooks/useFitText.test.tsx`                       | Shrinking text to fit, minimum size, keeping the end visible, refitting      |
-| `calculator/formatNumber.test.ts`                 | Rounding, exponent form, thousands separators                                |
-| `components/Calculator/Calculator.test.tsx`       | Display lines, editing, keyboard focus and Enter, errors, a custom operation |
-| `components/Display/Display.test.tsx`             | Both lines rendered, including an empty top line                             |
-| `components/ErrorBoundary/ErrorBoundary.test.tsx` | Message and Start over after a rendering failure                             |
-| `App.test.tsx`                                    | The app renders with focus, and keeps it after a click on the page           |
+| File                                              | Covers                                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `operations/operations.test.ts`                   | Each operation, division by zero, precedence, which operation is the negative sign, registry            |
+| `calculator/calculatorReducer.test.ts`            | Entering and editing, negative numbers, display lines, `=`, continuing, errors, precision, digit limit  |
+| `calculator/evaluateExpression.test.ts`           | Precedence, left-to-right order, a new precedence level, errors                                         |
+| `calculator/keyMap.test.ts`                       | Keyboard mapping, including `c` and `Delete`                                                            |
+| `hooks/useFitText.test.tsx`                       | Shrinking text to fit, minimum size, keeping the end visible, refitting                                 |
+| `calculator/formatNumber.test.ts`                 | Rounding, exponent form, thousands separators                                                           |
+| `components/Calculator/Calculator.test.tsx`       | Display lines, minus as a sign, digit-limit flash, keyboard focus and Enter, errors, a custom operation |
+| `components/Display/Display.test.tsx`             | Both lines rendered, including an empty top line                                                        |
+| `components/ErrorBoundary/ErrorBoundary.test.tsx` | Message and Start over after a rendering failure                                                        |
+| `App.test.tsx`                                    | The app renders with focus, and keeps it after a click on the page                                      |
 
 Reducer tests use the `pressKeys` and `linesAfter` helpers from `src/test/pressKeys.ts`, so a test reads like typing on the calculator (`<` stands for Backspace):
 
