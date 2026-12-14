@@ -1,0 +1,25 @@
+import { calculatorReducer, initialState, keyToAction, type CalculatorState } from '../calculator';
+import { operations as defaultOperations, type Operation } from '../operations';
+
+/**
+ * Runs a sequence of single-character keys through the reducer,
+ * e.g. pressKeys('12+3=') returns the state after typing "12 + 3 =".
+ */
+export function pressKeys(
+  keys: string,
+  {
+    state = initialState,
+    operations = defaultOperations,
+  }: {
+    state?: CalculatorState;
+    operations?: readonly Operation[];
+  } = {},
+): CalculatorState {
+  return [...keys].reduce((current, key) => {
+    const action = keyToAction(key, operations);
+    if (!action) {
+      throw new Error(`No action for key "${key}"`);
+    }
+    return calculatorReducer(current, action);
+  }, state);
+}

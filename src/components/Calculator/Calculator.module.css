@@ -1,0 +1,12 @@
+.calculator {
+  width: min(22rem, 100%);
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  background: #1c1c1e;
+  box-shadow: 0 1rem 2rem rgb(0 0 0 / 30%);
+}
+
+.calculator:focus-visible {
+  outline: 3px solid #8ab4f8;
+  outline-offset: 4px;
+}

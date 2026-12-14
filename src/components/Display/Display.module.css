@@ -1,0 +1,28 @@
+.display {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 0.5rem;
+  color: #fff;
+}
+
+/* Both lines stay on one line; useFitText shrinks the font when the text is too long. */
+.expression,
+.value {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Line heights are fixed, so the display keeps its height when the font shrinks. */
+.expression {
+  font-size: 1.1rem;
+  line-height: 1.5rem;
+  color: #a5a5a5;
+}
+
+.value {
+  font-size: 2.75rem;
+  line-height: 3.25rem;
+}

@@ -1,0 +1,47 @@
+.button {
+  flex: 1;
+  min-height: 3.5rem;
+  border: none;
+  border-radius: 0.75rem;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: filter 0.1s;
+}
+
+.button:hover {
+  filter: brightness(1.15);
+}
+
+.button:active {
+  filter: brightness(0.9);
+}
+
+.button:focus-visible {
+  outline: 3px solid #8ab4f8;
+  outline-offset: 2px;
+}
+
+.wide {
+  grid-column: span 2;
+}
+
+/* Every text and background pair meets the WCAG AA contrast ratio. */
+.digit {
+  background: #3a3a3c;
+  color: #fff;
+}
+
+.control {
+  background: #a5a5a5;
+  color: #1c1c1e;
+}
+
+.operator {
+  background: #ff9f0a;
+  color: #1c1c1e;
+}
+
+.equals {
+  background: #30d158;
+  color: #1c1c1e;
+}
