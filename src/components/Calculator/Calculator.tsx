@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, type MouseEvent } from 'react';
-import { calculatorReducer, initialState, selectDisplay, selectExpression } from '../../calculator';
+import { calculatorReducer, initialState, selectDisplayLines } from '../../calculator';
 import { useKeyboardInput } from '../../hooks/useKeyboardInput';
 import { operations as defaultOperations, type Operation } from '../../operations';
 import { Display } from '../Display';
@@ -17,6 +17,7 @@ export function Calculator({ operations = defaultOperations, autoFocus = false }
   const [state, dispatch] = useReducer(calculatorReducer, initialState);
   const handleKeyDown = useKeyboardInput(operations, dispatch);
   const ref = useRef<HTMLElement>(null);
+  const { top, main } = selectDisplayLines(state);
 
   useEffect(() => {
     if (autoFocus) {
@@ -42,7 +43,7 @@ export function Calculator({ operations = defaultOperations, autoFocus = false }
       onKeyDown={handleKeyDown}
       onMouseDown={handleMouseDown}
     >
-      <Display value={selectDisplay(state)} expression={selectExpression(state)} />
+      <Display topLine={top} mainLine={main} />
       <Keypad operations={operations} onAction={dispatch} />
     </section>
   );

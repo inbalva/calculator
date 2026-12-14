@@ -5,24 +5,29 @@
   color: #fff;
 }
 
-/* Both lines stay on one line; useFitText shrinks the font when the text is too long. */
-.expression,
-.value {
+/*
+ * Both lines have a fixed height, even when empty, so the display never changes height.
+ * The text stays on one line: useFitText shrinks the font when it is too long.
+ */
+.top,
+.main {
   display: block;
+  flex: none;
   width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-align: right;
 }
 
-/* Line heights are fixed, so the display keeps its height when the font shrinks. */
-.expression {
+.top {
+  height: 1.5rem;
   font-size: 1.1rem;
   line-height: 1.5rem;
   color: #a5a5a5;
 }
 
-.value {
+.main {
+  height: 3.25rem;
   font-size: 2.75rem;
   line-height: 3.25rem;
 }

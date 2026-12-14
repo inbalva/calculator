@@ -2,23 +2,27 @@ import { useFitText } from '../../hooks/useFitText';
 import styles from './Display.module.css';
 
 interface DisplayProps {
-  readonly value: string;
-  /** The expression entered so far, e.g. "2 + 3 ×". */
-  readonly expression?: string;
+  /** Small top line, e.g. the calculated expression "2 + 3 × 4 =". May be empty. */
+  readonly topLine: string;
+  /** Large main line, e.g. the expression being entered or the result. */
+  readonly mainLine: string;
 }
 
-/** Both lines are `<output>` elements, so screen readers announce changes to them. */
-export function Display({ value, expression = '' }: DisplayProps) {
-  const expressionRef = useFitText<HTMLOutputElement>(expression);
-  const valueRef = useFitText<HTMLOutputElement>(value);
+/**
+ * A two-line display with a fixed height. Both lines are `<output>` elements,
+ * so screen readers announce changes to them.
+ */
+export function Display({ topLine, mainLine }: DisplayProps) {
+  const topRef = useFitText<HTMLOutputElement>(topLine);
+  const mainRef = useFitText<HTMLOutputElement>(mainLine);
 
   return (
     <div className={styles.display}>
-      <output ref={expressionRef} className={styles.expression} aria-label="expression">
-        {expression}
+      <output ref={topRef} className={styles.top} aria-label="calculation">
+        {topLine}
       </output>
-      <output ref={valueRef} className={styles.value} aria-label="result">
-        {value}
+      <output ref={mainRef} className={styles.main} aria-label="display">
+        {mainLine}
       </output>
     </div>
   );

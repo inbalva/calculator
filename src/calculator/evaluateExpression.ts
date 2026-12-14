@@ -1,7 +1,10 @@
 import { CalculationError, type Operation } from '../operations';
 
-/** A number followed by the operation that comes after it, e.g. "2 +". */
-export interface ExpressionTerm {
+/**
+ * A number and the operation after it, with the number already converted to a value.
+ * The calculator's editable `Term` (in expression.ts) is turned into this for evaluation.
+ */
+export interface NumericTerm {
   readonly operand: number;
   readonly operation: Operation;
 }
@@ -16,7 +19,7 @@ export interface ExpressionTerm {
  *
  * Throws `CalculationError` when an operation fails or a result is out of range.
  */
-export function evaluateExpression(terms: readonly ExpressionTerm[], lastOperand: number): number {
+export function evaluateExpression(terms: readonly NumericTerm[], lastOperand: number): number {
   const values: number[] = [];
   const operations: Operation[] = [];
 

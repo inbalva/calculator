@@ -2,12 +2,11 @@ export type { CalculatorAction } from './actions';
 export {
   calculatorReducer,
   initialState,
-  selectDisplay,
-  selectExpression,
+  selectDisplayLines,
   type CalculatorState,
-  type Entry,
+  type DisplayLines,
 } from './calculatorReducer';
 export { DIGITS, isDigit, type Digit } from './digits';
-export { evaluateExpression, type ExpressionTerm } from './evaluateExpression';
+export { evaluateExpression, type NumericTerm } from './evaluateExpression';
 export { formatNumber, MAX_SIGNIFICANT_DIGITS } from './formatNumber';
 export { CONTROL_KEYS, keyToAction } from './keyMap';

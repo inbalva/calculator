@@ -29,7 +29,7 @@ export function Keypad({ operations, onAction }: KeypadProps) {
         <Button
           variant="control"
           onClick={() => onAction({ type: 'deleteLast' })}
-          ariaLabel="delete last digit"
+          ariaLabel="delete"
         >
           ⌫
         </Button>
