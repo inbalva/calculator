@@ -6,5 +6,6 @@ export const subtract: Operation = {
   label: 'subtract',
   keys: ['-'],
   precedence: Precedence.additive,
+  actsAsNegativeSign: true,
   apply: (left, right) => left - right,
 };

@@ -40,6 +40,13 @@ describe('operations', () => {
   });
 });
 
+describe('negative sign', () => {
+  it('is only subtraction', () => {
+    const signs = operations.filter((operation) => operation.actsAsNegativeSign === true);
+    expect(signs).toEqual([subtract]);
+  });
+});
+
 describe('operations registry', () => {
   it('has unique ids', () => {
     const ids = operations.map((operation) => operation.id);

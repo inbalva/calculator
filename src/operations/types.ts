@@ -19,6 +19,12 @@ export interface Operation {
    * Operations of equal precedence run left to right. See `Precedence`.
    */
   readonly precedence: number;
+  /**
+   * When true, the operation's button or key also works as a negative sign: pressed at the
+   * start of an expression, or right after an operator that binds tighter than it (e.g. × or ÷),
+   * it starts a negative number, as in "-5 × -3". Only subtraction sets this.
+   */
+  readonly actsAsNegativeSign?: boolean;
   /** Computes the result. Throws `CalculationError` for invalid input. */
   apply(left: number, right: number): number;
 }

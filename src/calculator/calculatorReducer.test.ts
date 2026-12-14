@@ -46,8 +46,95 @@ describe('calculatorReducer', () => {
       expect(mainAfter('5+*')).toBe('5 ×');
     });
 
-    it('starts from 0 when an operator comes first', () => {
+    it('starts from 0 when an operator other than minus comes first', () => {
       expect(mainAfter('+5')).toBe('0 + 5');
+      expect(mainAfter('*5')).toBe('0 × 5');
+    });
+  });
+
+  describe('negative numbers', () => {
+    it('starts a negative number with minus after × or ÷', () => {
+      expect(mainAfter('2*-')).toBe('2 × -');
+      expect(mainAfter('2*-3')).toBe('2 × -3');
+      expect(mainAfter('6/-2')).toBe('6 ÷ -2');
+    });
+
+    it.each([
+      ['2*-3=', '-6'],
+      ['6/-2=', '-3'],
+      ['3*-2*-1=', '6'],
+      ['1+2*-3=', '-5'],
+      ['2*-0.5=', '-1'],
+      ['2*-.5=', '-1'],
+    ])('"%s" shows %s', (keys, expected) => {
+      expect(mainAfter(keys)).toBe(expected);
+    });
+
+    it('replaces + or − with minus, since a sign there would not change the result', () => {
+      expect(mainAfter('5+-3')).toBe('5 − 3');
+      expect(mainAfter('5--3')).toBe('5 − 3');
+    });
+
+    it('replaces a leading zero after the sign', () => {
+      expect(mainAfter('2*-05')).toBe('2 × -5');
+    });
+
+    it('replaces the operator when another operator follows the sign', () => {
+      expect(mainAfter('2*-+')).toBe('2 +');
+      expect(mainAfter('2*--')).toBe('2 −');
+    });
+
+    it('ignores "=" when only the sign has been typed', () => {
+      const state = pressKeys('2*-');
+      expect(pressKeys('=', { state })).toBe(state);
+    });
+
+    it('deletes digits, then the sign, then the operator', () => {
+      expect(mainAfter('2*-3<')).toBe('2 × -');
+      expect(mainAfter('2*-3<<')).toBe('2 ×');
+      expect(mainAfter('2*-3<<<')).toBe('2');
+    });
+
+    it('works after a new operator that binds tighter than subtraction', () => {
+      expect(linesAfter('2^-1=', { operations: [...operations, power] }).main).toBe('0.5');
+    });
+
+    describe('at the start of an expression', () => {
+      it('starts a negative number with minus', () => {
+        expect(mainAfter('-')).toBe('-');
+        expect(mainAfter('-5')).toBe('-5');
+        expect(mainAfter('-.5')).toBe('-0.5');
+      });
+
+      it.each([
+        ['-5*2=', '-10'],
+        ['-2*-3=', '6'],
+        ['-5+3=', '-2'],
+        ['-5-3=', '-8'],
+      ])('"%s" shows %s', (keys, expected) => {
+        expect(mainAfter(keys)).toBe(expected);
+      });
+
+      it('starts a negative number after clear', () => {
+        const cleared = calculatorReducer(pressKeys('2+3='), { type: 'clear' });
+        expect(linesAfter('-4', { state: cleared }).main).toBe('-4');
+      });
+
+      it('continues from a result with minus, instead of starting a negative number', () => {
+        expect(mainAfter('2+3=-4')).toBe('5 − 4');
+      });
+
+      it('deletes the sign back to an empty expression', () => {
+        expect(pressKeys('-<')).toEqual(initialState);
+      });
+
+      it('applies another operator to 0 when it follows the sign', () => {
+        expect(mainAfter('-+')).toBe('0 +');
+      });
+    });
+
+    it('continues from a negative result', () => {
+      expect(linesAfter('2*-3=*-2=')).toEqual({ top: '-6 × -2 =', main: '12' });
     });
   });
 

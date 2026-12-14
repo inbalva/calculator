@@ -49,10 +49,11 @@ The display works like the macOS Calculator app.
 - **After `=`**, the top line shows the complete expression (`2 + 3 × 4 =`) and the main line shows the result (`14`).
 - **The display has a fixed height**, with room for both lines. It never changes height while you type or calculate.
 - **Standard operator precedence.** Multiplication and division come before addition and subtraction, and operations of equal precedence run left to right: `2 + 3 × 4 =` gives `14`, and `10 − 4 − 3 =` gives `3`.
-- **You can edit the whole expression before `=`.** `⌫` deletes the last digit; once a number is gone, it deletes the operator before it, and so on back to the start. `2 + 34 ⌫ ⌫ × 5 =` calculates `2 × 5`.
-- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`. An operator pressed first applies to `0`.
+- **You can edit the whole expression before `=`.** `⌫` deletes the last digit, then a number's negative sign; once a number is gone, it deletes the operator before it, and so on back to the start. `2 + 34 ⌫ ⌫ × 5 =` calculates `2 × 5`.
+- **Negative numbers.** A minus pressed at the start of an expression, or right after `×` or `÷`, is the sign of the next number, not subtraction: `− 5 × − 3` shows `-5 × -3` and gives `15`. After a result, a minus still continues from the result (`5 −`). Negative numbers are shown with a hyphen, so they are easy to tell apart from the `−` operator.
+- **Pressing two operators in a row** keeps only the last one: `5 + ×` becomes `5 ×`, and `5 + −` becomes `5 −` (a sign after `+` or `−` wouldn't change the result). After a negative sign, another operator replaces the operator before the sign: `2 × − +` becomes `2 +`. Any other operator pressed first applies to `0`.
 - **After a result**, an operator continues from the result (`14 +`), and a digit or the decimal point starts a new expression. A result you continue from is deleted as a whole, and a digit typed right after it replaces it.
-- **`=` on an incomplete expression** (`5 +`, or just `5`) and a repeated `=` do nothing.
+- **`=` on an incomplete expression** (`5 +`, `2 × -`, or just `5`) and a repeated `=` do nothing.
 - **Numbers have up to 15 significant digits**, the most a JavaScript number always holds exactly. You can type up to 15 digits per number, and results are shown rounded to 15 digits, which hides floating-point noise: `0.1 + 0.2` shows `0.3`.
 - **Results keep full precision** when you keep calculating with them: `1 ÷ 3 = × 3 =` gives `1`.
 - **Errors** (division by zero anywhere in the expression, or a result too large to represent) show the expression on the top line and the error message, e.g. `Cannot divide by zero`, below it. A digit, the decimal point or `C` starts over; other keys are ignored.
@@ -96,7 +97,7 @@ The code is in three layers, each depending only on the layers below it:
 
 1. **Operations** are plain objects implementing the `Operation` interface. Each one knows its symbol, its accessible label, its keyboard keys, its precedence and how to compute its result.
 2. **Calculator logic** has no React, so it can all be tested without rendering anything.
-   - `expression.ts` models the expression being entered: a list of terms (a number plus the operator after it) and the last number, if any. The type guarantees that numbers and operators alternate. Typed numbers are kept as text, so they show as typed and can be edited digit by digit. A previous result is kept as a full-precision number. Small pure functions add digits, decimal points and operators, delete the last input, format the expression and calculate it.
+   - `expression.ts` models the expression being entered: a list of terms (a number plus the operator after it) and the last number, if any. The type guarantees that numbers and operators alternate. Typed numbers are kept as text plus a negative sign flag, so they show as typed and can be edited digit by digit. A previous result is kept as a full-precision number. Small pure functions add digits, decimal points and operators, delete the last input, format the expression and calculate it.
    - `calculatorReducer.ts` is a reducer, `(state, action) → state`, with three states: `editing` an expression, showing a `result`, or showing an `error`. Using one tagged state makes impossible combinations, such as an error with a result, impossible to represent. `selectDisplayLines` turns the state into the two display lines.
    - `evaluateExpression.ts` computes the result with the shunting-yard algorithm, using each operation's `precedence`.
 
@@ -126,6 +127,8 @@ No existing logic or UI code changes. Operations are binary (they take two numbe
    ```
 
    If some inputs are invalid, throw `new CalculationError('…')` from `apply`.
+
+   A minus after the new operator works as a negative sign automatically if the new operator binds tighter than subtraction. That is driven by the optional `actsAsNegativeSign` flag, which only `subtract` sets.
 
    `precedence` decides the order of evaluation. Reuse a level from `Precedence`, or use a higher number for an operation that should bind tighter, such as `Precedence.multiplicative + 1`. Operations of equal precedence always run left to right.
 

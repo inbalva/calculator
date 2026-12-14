@@ -5,8 +5,11 @@ import { formatNumber, MAX_SIGNIFICANT_DIGITS } from './formatNumber';
 
 /** A number in an expression. */
 export type Operand =
-  /** Typed by the user, kept as text so "0." and "1.50" show as typed and can be edited. */
-  | { readonly kind: 'typed'; readonly text: string }
+  /**
+   * Typed by the user. The digits are kept as text, so "0." and "1.50" show as typed
+   * and can be edited. Empty digits with `negative` mean only the sign is typed so far.
+   */
+  | { readonly kind: 'typed'; readonly negative: boolean; readonly digits: string }
   /** A previous result, kept at full precision; edited only as a whole. */
   | { readonly kind: 'result'; readonly value: number };
 
@@ -33,55 +36,80 @@ export function expressionFromResult(value: number): Expression {
   return { terms: [], last: { kind: 'result', value } };
 }
 
-function typed(text: string): Operand {
-  return { kind: 'typed', text };
+function typed(digits: string, negative = false): Operand {
+  return { kind: 'typed', negative, digits };
+}
+
+/** The sign of the number being typed, kept when its digits change. */
+function isNegative(operand: Operand | null): boolean {
+  return operand?.kind === 'typed' && operand.negative;
+}
+
+/** True for a number of which only the negative sign has been typed. */
+function isSignOnly(operand: Operand | null): boolean {
+  return operand?.kind === 'typed' && operand.digits === '';
 }
 
 /** Adds a digit to the last number, or starts a new one. A digit after a result replaces it. */
 export function appendDigit(expression: Expression, digit: Digit): Expression {
   const { last } = expression;
-  if (last?.kind !== 'typed' || last.text === '0') {
-    return { ...expression, last: typed(digit) };
+  if (last?.kind !== 'typed' || last.digits === '' || last.digits === '0') {
+    return { ...expression, last: typed(digit, isNegative(last)) };
   }
-  if (last.text.replace('.', '').length >= MAX_SIGNIFICANT_DIGITS) {
+  if (last.digits.replace('.', '').length >= MAX_SIGNIFICANT_DIGITS) {
     return expression;
   }
-  return { ...expression, last: typed(last.text + digit) };
+  return { ...expression, last: typed(last.digits + digit, last.negative) };
 }
 
 /** Adds a decimal point to the last number, or starts a new number with "0.". */
 export function appendDecimal(expression: Expression): Expression {
   const { last } = expression;
-  if (last?.kind !== 'typed') {
-    return { ...expression, last: typed('0.') };
+  if (last?.kind !== 'typed' || last.digits === '') {
+    return { ...expression, last: typed('0.', isNegative(last)) };
   }
-  if (last.text.includes('.')) {
+  if (last.digits.includes('.')) {
     return expression;
   }
-  return { ...expression, last: typed(last.text + '.') };
+  return { ...expression, last: typed(last.digits + '.', last.negative) };
 }
 
 /**
- * Adds an operator after the last number. An operator right after another one replaces it,
- * and an operator at the start applies to 0.
+ * Adds an operator after the last number.
+ * - An operator that can be a negative sign starts a negative number when pressed at the
+ *   start, or right after an operator that binds tighter (e.g. "−" after "×").
+ * - Otherwise, right after another operator, it replaces that operator.
+ * - Any other operator at the start applies to 0.
  */
 export function appendOperation(expression: Expression, operation: Operation): Expression {
   const { terms, last } = expression;
-  if (last !== null) {
+  if (last !== null && !isSignOnly(last)) {
     return { terms: [...terms, { operand: last, operation }], last: null };
   }
   const lastTerm = terms.at(-1);
-  if (lastTerm !== undefined) {
-    return { terms: [...terms.slice(0, -1), { ...lastTerm, operation }], last: null };
+  if (last === null && startsNegativeNumber(lastTerm?.operation, operation)) {
+    return { ...expression, last: typed('', true) };
   }
-  return { terms: [{ operand: typed('0'), operation }], last: null };
+  if (lastTerm === undefined) {
+    return { terms: [{ operand: typed('0'), operation }], last: null };
+  }
+  // Replaces the last operator, dropping a negative sign typed after it.
+  return { terms: [...terms.slice(0, -1), { ...lastTerm, operation }], last: null };
 }
 
-/** Removes the last character of a typed number, a whole result, or the last operator. */
+/** `previous` is the operator before the new one, or undefined at the start of the expression. */
+function startsNegativeNumber(previous: Operation | undefined, next: Operation): boolean {
+  if (next.actsAsNegativeSign !== true) {
+    return false;
+  }
+  return previous === undefined || previous.precedence > next.precedence;
+}
+
+/** Removes the last character of a typed number (digit or sign), a whole result, or the last operator. */
 export function deleteLast(expression: Expression): Expression {
   const { terms, last } = expression;
-  if (last?.kind === 'typed' && last.text.length > 1) {
-    return { ...expression, last: typed(last.text.slice(0, -1)) };
+  if (last?.kind === 'typed' && (last.digits.length > 1 || (last.negative && last.digits !== ''))) {
+    return { ...expression, last: typed(last.digits.slice(0, -1), last.negative) };
   }
   if (last !== null) {
     return { ...expression, last: null };
@@ -95,19 +123,22 @@ export function deleteLast(expression: Expression): Expression {
 }
 
 function operandValue(operand: Operand): number {
-  return operand.kind === 'typed' ? Number(operand.text) : operand.value;
+  return operand.kind === 'typed' ? Number(formatOperand(operand)) : operand.value;
 }
 
 function formatOperand(operand: Operand): string {
-  return operand.kind === 'typed' ? operand.text : formatNumber(operand.value);
+  if (operand.kind === 'result') {
+    return formatNumber(operand.value);
+  }
+  return `${operand.negative ? '-' : ''}${operand.digits}`;
 }
 
 /**
  * Calculates the expression, or returns null if it is not complete: it needs at least
- * one operator and a number after the last one. Throws `CalculationError` if it fails.
+ * one operator and a whole number after the last one. Throws `CalculationError` if it fails.
  */
 export function calculate({ terms, last }: Expression): number | null {
-  if (terms.length === 0 || last === null) {
+  if (terms.length === 0 || last === null || isSignOnly(last)) {
     return null;
   }
   const numericTerms = terms.map(({ operand, operation }) => ({
@@ -117,7 +148,7 @@ export function calculate({ terms, last }: Expression): number | null {
   return evaluateExpression(numericTerms, operandValue(last));
 }
 
-/** The expression as text, e.g. "2 + 3 ×"; an empty string for an empty expression. */
+/** The expression as text, e.g. "2 × -3"; an empty string for an empty expression. */
 export function formatExpression({ terms, last }: Expression): string {
   const parts = terms.flatMap(({ operand, operation }) => [
     formatOperand(operand),

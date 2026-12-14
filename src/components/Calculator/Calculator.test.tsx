@@ -57,6 +57,14 @@ describe('Calculator', () => {
     expect(mainLine()).toHaveTextContent('14');
   });
 
+  it('enters a negative number with the minus button after multiply', async () => {
+    const { mainLine, click } = setup();
+    await click('2', 'multiply', 'subtract', '3');
+    expect(mainLine()).toHaveTextContent('2 × -3');
+    await click('equals');
+    expect(mainLine()).toHaveTextContent('-6');
+  });
+
   it('handles decimal point, delete and clear buttons', async () => {
     const { mainLine, click } = setup();
     await click('1', 'decimal point', '5', '7', 'delete');
